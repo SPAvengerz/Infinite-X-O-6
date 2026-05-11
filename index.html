@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XO — Infinite Multiplayer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap');
+
+:root {
+  --bg:#f5f5f0;--panel:#ffffff;--border:#d8d8cc;
+  --x:#e8194a;--o:#0077cc;--gold:#d4880a;--accent:#6d28d9;
+  --text:#1a1a2e;--dim:#888890;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;}
+
+/* HUD */
+#hud{
+  position:fixed;top:0;left:0;right:0;height:60px;
+  display:flex;align-items:stretch;
+  background:rgba(255,255,253,.97);backdrop-filter:blur(20px);
+  border-bottom:2px solid var(--border);z-index:100;user-select:none;
+  box-shadow:0 2px 12px rgba(0,0,0,.08);
+}
+.pp{flex:1;display:flex;align-items:center;gap:12px;padding:0 18px;transition:background .25s;}
+.pp.rev{flex-direction:row-reverse;}
+.pp.lft{border-right:2px solid var(--border);}
+.pp.ax{background:rgba(232,25,74,.07);}
+.pp.ao{background:rgba(0,119,204,.07);}
+.psym{font-family:'Bebas Neue',sans-serif;font-size:36px;line-height:1;}
+.lft .psym{color:var(--x);}
+.rev .psym{color:var(--o);}
+.pinfo{display:flex;flex-direction:column;gap:1px;}
+.rev .pinfo{text-align:right;}
+.pname{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:2px;}
+.pscore{font-family:'Bebas Neue',sans-serif;font-size:26px;line-height:1;}
+.lft .pscore{color:var(--x);}
+.rev .pscore{color:var(--o);}
+.pdot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex-shrink:0;transition:background .25s,box-shadow .25s;}
+.ax .pdot{background:var(--x);box-shadow:0 0 10px rgba(232,25,74,.4);}
+.ao .pdot{background:var(--o);box-shadow:0 0 10px rgba(0,119,204,.4);}
+#hmid{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 18px;min-width:130px;gap:2px;}
+#htitle{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:5px;color:var(--text);}
+#hturn{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:1.5px;}
+
+/* Canvas */
+#cvs{position:fixed;top:60px;left:0;right:0;bottom:0;touch-action:none;cursor:crosshair;}
+
+/* Overlays */
+#flash{position:fixed;top:60px;left:0;right:0;bottom:0;pointer-events:none;z-index:50;opacity:0;}
+#flash.pop{animation:fp .55s ease-out forwards;}
+@keyframes fp{0%{opacity:.65}100%{opacity:0}}
+#toast{
+  position:fixed;top:74px;left:50%;transform:translateX(-50%) translateY(-8px);
+  background:var(--panel);border:2px solid var(--border);border-radius:8px;
+  padding:8px 20px;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:3px;
+  opacity:0;pointer-events:none;z-index:200;transition:opacity .18s,transform .18s;white-space:nowrap;
+  color:var(--text);box-shadow:0 4px 20px rgba(0,0,0,.12);
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+#hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase;pointer-events:none;z-index:10;}
+#zlbl{position:fixed;bottom:14px;right:16px;font-size:9px;color:var(--dim);letter-spacing:1px;z-index:10;}
+
+/* Modal */
+#modal{
+  position:fixed;inset:0;background:rgba(245,245,240,.98);z-index:1000;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
+}
+#mtitle{
+  font-family:'Bebas Neue',sans-serif;font-size:76px;letter-spacing:14px;
+  background:linear-gradient(120deg,var(--x),var(--accent),var(--o));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+#msub{font-size:10px;color:var(--dim);letter-spacing:3px;text-transform:uppercase;}
+.tabs{display:flex;gap:10px;}
+.tab{
+  background:var(--panel);border:2px solid var(--border);color:var(--dim);
+  font-family:'Space Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;
+  padding:9px 18px;border-radius:5px;cursor:pointer;transition:all .2s;
+}
+.tab:hover{border-color:var(--accent);color:var(--text);}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+.cards{display:flex;gap:16px;}
+.card{background:var(--panel);border:2px solid var(--border);border-radius:10px;padding:22px 30px;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:0 2px 12px rgba(0,0,0,.06);}
+.csym{font-family:'Bebas Neue',sans-serif;font-size:50px;line-height:1;}
+.cx .csym{color:var(--x);}
+.co .csym{color:var(--o);}
+.clbl{font-size:9px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;}
+.mi{background:var(--bg);border:2px solid var(--border);border-radius:5px;color:var(--text);font-family:'Space Mono',monospace;font-size:13px;padding:7px 10px;width:130px;text-align:center;outline:none;}
+.mi:focus{border-color:var(--accent);}
+.bstart{background:linear-gradient(135deg,var(--x),var(--accent));border:none;color:#fff;font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:6px;padding:13px 44px;border-radius:7px;cursor:pointer;transition:opacity .15s,transform .1s;box-shadow:0 4px 18px rgba(109,40,217,.25);}
+.bstart:hover{opacity:.9;}
+.bstart:active{transform:scale(.98);}
+
+/* Online */
+.obox{background:var(--panel);border:2px solid var(--border);border-radius:12px;padding:26px 34px;display:flex;flex-direction:column;align-items:center;gap:16px;box-shadow:0 2px 14px rgba(0,0,0,.07);min-width:330px;}
+.orow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;}
+.ri{background:var(--bg);border:2px solid var(--border);border-radius:5px;color:var(--text);font-family:'Space Mono',monospace;font-size:13px;padding:7px 10px;width:140px;text-align:center;letter-spacing:4px;outline:none;text-transform:uppercase;}
+.ri:focus{border-color:var(--o);}
+.rb{background:transparent;border:2px solid var(--border);color:var(--text);font-family:'Space Mono',monospace;font-size:10px;letter-spacing:1px;padding:8px 16px;border-radius:5px;cursor:pointer;transition:all .2s;}
+.rb:hover{border-color:var(--accent);color:var(--accent);}
+.rb.pri{background:var(--o);border-color:var(--o);color:#fff;}
+.rb.pri:hover{opacity:.85;}
+.rb.sec{background:var(--x);border-color:var(--x);color:#fff;}
+.rb.sec:hover{opacity:.85;}
+#osta{font-size:10px;color:var(--dim);text-align:center;min-height:16px;letter-spacing:1px;}
+
+/* Divider */
+.divider{display:flex;align-items:center;gap:10px;width:100%;}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border);}
+.divider span{font-size:9px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;white-space:nowrap;}
+
+/* Lobby */
+.rcode{font-family:'Bebas Neue',sans-serif;font-size:40px;letter-spacing:14px;color:var(--o);cursor:pointer;transition:color .15s;padding:4px 8px;border-radius:6px;}
+.rcode:hover{color:var(--accent);background:rgba(109,40,217,.06);}
+.copy-hint{font-size:9px;color:var(--dim);letter-spacing:1px;}
+.room-label{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:5px;color:var(--text);}
+.lobby-players{display:flex;gap:18px;}
+.lp{display:flex;flex-direction:column;align-items:center;gap:5px;padding:14px 22px;border-radius:10px;border:2px solid var(--border);background:var(--bg);min-width:110px;transition:all .3s;}
+.lp-sym{font-family:'Bebas Neue',sans-serif;font-size:36px;line-height:1;}
+.lp.cx .lp-sym{color:var(--x);}
+.lp.co .lp-sym{color:var(--o);}
+.lp-name{font-size:11px;font-weight:700;color:var(--text);max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;}
+.lp-score{font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--dim);}
+.lp.cx.active{border-color:var(--x);background:rgba(232,25,74,.05);}
+.lp.co.active{border-color:var(--o);background:rgba(0,119,204,.05);}
+</style>
+</head>
+<body>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="pp lft" id="ppx">
+    <div class="psym">X</div>
+    <div class="pinfo"><div class="pname" id="nx">Player X</div><div class="pscore" id="sx">0</div></div>
+    <div class="pdot"></div>
+  </div>
+  <div id="hmid"><div id="htitle">XO</div><div id="hturn">X's Turn</div></div>
+  <div class="pp rev" id="ppo">
+    <div class="pdot"></div>
+    <div class="pinfo"><div class="pname" id="no">Player O</div><div class="pscore" id="so">0</div></div>
+    <div class="psym">O</div>
+  </div>
+</div>
+
+<canvas id="cvs"></canvas>
+<div id="flash"></div>
+<div id="toast"></div>
+<div id="hint">Scroll to Zoom · Right-drag / Alt+drag to Pan · Click to Place</div>
+<div id="zlbl">100%</div>
+
+<!-- Modal -->
+<div id="modal">
+  <div id="mtitle">XO</div>
+  <div id="msub">5 in a row · infinite board · 2 players</div>
+  <div class="tabs">
+    <button class="tab on" id="tl" onclick="setMode('local')">Local 2P</button>
+    <button class="tab" id="to" onclick="setMode('online')">Online</button>
+  </div>
+
+  <!-- Local section -->
+  <div class="cards" id="lsec">
+    <div class="card cx"><div class="csym">X</div><div class="clbl">Player X</div><input class="mi" id="ix" placeholder="Player X" maxlength="14"></div>
+    <div class="card co"><div class="csym">O</div><div class="clbl">Player O</div><input class="mi" id="io" placeholder="Player O" maxlength="14"></div>
+  </div>
+  <button class="bstart" id="sbtn" onclick="startGame()">START GAME</button>
+
+  <!-- Online section -->
+  <div id="osec" style="display:none">
+
+    <!-- Phase 1: entry point -->
+    <div id="op1" class="obox">
+      <div class="clbl">Create a new room</div>
+      <button class="rb pri" onclick="showCreateForm()" style="padding:10px 30px;font-size:11px;letter-spacing:2px;">+ Create Room</button>
+      <div class="divider" style="width:100%;"><span>or join an existing room</span></div>
+      <div class="orow">
+        <input class="ri" id="ji" placeholder="ROOM CODE" maxlength="6">
+        <input class="mi" id="jname" placeholder="Your Name" maxlength="14" style="letter-spacing:0;width:120px;">
+      </div>
+      <button class="rb" onclick="joinRoom()" style="padding:9px 26px;">Join Room</button>
+      <div id="osta"></div>
+    </div>
+
+    <!-- Phase 2: Create form popup -->
+    <div id="op2" class="obox" style="display:none">
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:5px;color:var(--text);">New Room</div>
+      <div style="display:flex;flex-direction:column;gap:10px;align-items:center;width:100%;">
+        <div class="clbl" style="align-self:flex-start;">Room Name</div>
+        <input class="mi" id="croom" placeholder="e.g. Game Night" maxlength="20" style="width:220px;">
+        <div class="clbl" style="align-self:flex-start;margin-top:4px;">Your Name (Player X)</div>
+        <input class="mi" id="cname" placeholder="Your Name" maxlength="14" style="width:220px;">
+      </div>
+      <div class="orow" style="gap:12px;margin-top:6px;">
+        <button class="rb" onclick="backToOnline()">← Back</button>
+        <button class="rb sec" onclick="doCreateRoom()" style="padding:10px 28px;">Create Room</button>
+      </div>
+    </div>
+
+    <!-- Phase 3: Lobby -->
+    <div id="op3" class="obox" style="display:none">
+      <div class="room-label" id="lroomname">Game Room</div>
+      <div class="clbl">Room Code — tap to copy</div>
+      <div class="rcode" id="rdsp" onclick="copyCode()">——</div>
+      <div class="copy-hint" id="copyhint">Share this code with your opponent</div>
+      <div class="lobby-players">
+        <div class="lp cx active">
+          <div class="lp-sym">X</div>
+          <div class="lp-name" id="lnx">—</div>
+          <div class="lp-score" id="lsx">0</div>
+        </div>
+        <div class="lp co" id="lp-o">
+          <div class="lp-sym">O</div>
+          <div class="lp-name" id="lno">Waiting...</div>
+          <div class="lp-score" id="lso">0</div>
+        </div>
+      </div>
+      <div id="osta"></div>
+      <button class="rb" onclick="backToOnline()" style="font-size:9px;padding:5px 14px;margin-top:2px;">← Leave Room</button>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+// ── Config ───────────────────────────────────────────────
+const CELL=64, WIN=5, ZMIN=0.08, ZMAX=5;
+const DIRS=[[1,0],[0,1],[1,1],[1,-1]];
+
+// ── State ────────────────────────────────────────────────
+let board=new Map(), wlines=[], turn='X', scores={X:0,O:0};
+let nameX='Player X', nameO='Player O';
+let zoom=1, panX=0, panY=0;
+let gameMode='local', myRole=null, roomId=null;
+let peer=null, conn=null, wid=0;
+let panning=false, panSX=0,panSY=0,panOX=0,panOY=0;
+let pinchD=null, tStart=null, tMoved=false;
+let mdown=false, didPan=false;
+
+// ── Canvas ───────────────────────────────────────────────
+const cvs=document.getElementById('cvs');
+const ctx=cvs.getContext('2d');
+
+function resize(){ cvs.width=window.innerWidth; cvs.height=window.innerHeight-60; render(); }
+window.addEventListener('resize',resize);
+
+// ── Coords ───────────────────────────────────────────────
+function s2c(sx,sy){ const cw=CELL*zoom; return {x:Math.floor((sx-cvs.width/2-panX)/cw),y:Math.floor((sy-cvs.height/2-panY)/cw)}; }
+function c2s(cx,cy){ const cw=CELL*zoom; return {sx:cx*cw+cvs.width/2+panX, sy:cy*cw+cvs.height/2+panY}; }
+
+// ── Render ───────────────────────────────────────────────
+function render(){
+  const W=cvs.width, H=cvs.height, cw=CELL*zoom;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#f5f5f0'; ctx.fillRect(0,0,W,H);
+  const gox=((W/2+panX)%cw+cw)%cw;
+  const goy=((H/2+panY)%cw+cw)%cw;
+  if(zoom<0.18){
+    ctx.fillStyle='#c8c8c0';
+    for(let x=gox;x<W;x+=cw) for(let y=goy;y<H;y+=cw){ ctx.beginPath();ctx.arc(x,y,1.2,0,Math.PI*2);ctx.fill(); }
+  } else {
+    ctx.strokeStyle='#d8d8cc'; ctx.lineWidth=1;
+    ctx.beginPath();
+    for(let x=gox;x<W;x+=cw){ctx.moveTo(x,0);ctx.lineTo(x,H);}
+    for(let y=goy;y<H;y+=cw){ctx.moveTo(0,y);ctx.lineTo(W,y);}
+    ctx.stroke();
+  }
+  for(const wl of wlines) drawStrike(wl);
+  const pad=cw*0.18;
+  for(const [key,pl] of board){
+    const [cx,cy]=key.split(',').map(Number);
+    const {sx,sy}=c2s(cx,cy);
+    if(sx<-cw||sx>W+cw||sy<-cw||sy>H+cw) continue;
+    drawPiece(sx+pad, sy+pad, cw-pad*2, pl);
+  }
+  document.getElementById('zlbl').textContent=Math.round(zoom*100)+'%';
+}
+
+function drawPiece(x,y,size,pl){
+  const hw=Math.max(1.5,size*0.09);
+  ctx.lineCap='round'; ctx.lineWidth=hw;
+  ctx.shadowBlur=Math.max(3,size*0.18);
+  if(pl==='X'){
+    ctx.strokeStyle='#e8194a'; ctx.shadowColor='rgba(232,25,74,.3)';
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+size,y+size); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x+size,y); ctx.lineTo(x,y+size); ctx.stroke();
+  } else {
+    ctx.strokeStyle='#0077cc'; ctx.shadowColor='rgba(0,119,204,.3)';
+    ctx.beginPath(); ctx.arc(x+size/2,y+size/2,size/2,0,Math.PI*2); ctx.stroke();
+  }
+  ctx.shadowBlur=0;
+}
+
+function drawStrike(wl){
+  const cw=CELL*zoom, cells=wl.cells;
+  const f=cells[0], l=cells[cells.length-1];
+  const {sx:ax,sy:ay}=c2s(f.x,f.y);
+  const {sx:bx,sy:by}=c2s(l.x,l.y);
+  const mx0=ax+cw/2, my0=ay+cw/2, mx1=bx+cw/2, my1=by+cw/2;
+  const dx=mx1-mx0, dy=my1-my0;
+  const len=Math.hypot(dx,dy)||1;
+  const ex=dx/len*cw*0.62, ey=dy/len*cw*0.62;
+  ctx.save();
+  ctx.strokeStyle='#d4880a'; ctx.shadowColor='rgba(212,136,10,.4)'; ctx.shadowBlur=12;
+  ctx.lineWidth=Math.max(2.5,cw*0.1); ctx.lineCap='round'; ctx.globalAlpha=0.88;
+  ctx.beginPath(); ctx.moveTo(mx0-ex,my0-ey); ctx.lineTo(mx1+ex,my1+ey); ctx.stroke();
+  ctx.restore();
+}
+
+// ── Game logic ───────────────────────────────────────────
+function getNewWins(x,y,pl){
+  const result=[];
+  for(const [dx,dy] of DIRS){
+    let run=[];
+    for(let i=-(WIN-1);i<=WIN-1;i++){
+      const cx=x+i*dx, cy=y+i*dy;
+      if(board.get(`${cx},${cy}`)===pl){ run.push({x:cx,y:cy}); if(run.length===WIN){result.push([...run]);run.shift();} }
+      else run=[];
+    }
+  }
+  return result;
+}
+
+function place(x,y,pl,remote){
+  const key=`${x},${y}`;
+  if(board.has(key)) return false;
+  board.set(key,pl);
+  const found=getNewWins(x,y,pl);
+  let scored=0;
+  for(const cells of found){ wlines.push({cells,player:pl,id:wid++}); scores[pl]++; scored++; }
+  if(scored){ updateScores(); doFlash(pl); showToast((pl==='X'?nameX:nameO)+' scored'+(scored>1?' x'+scored:'')+'!',pl); }
+  turn=pl==='X'?'O':'X';
+  updateHUD(); render();
+  if(!remote && gameMode==='online' && conn && conn.open)
+    conn.send({type:'move', x, y, player:pl});
+  return true;
+}
+
+// ── HUD ──────────────────────────────────────────────────
+function updateHUD(){
+  document.getElementById('ppx').className='pp lft'+(turn==='X'?' ax':'');
+  document.getElementById('ppo').className='pp rev'+(turn==='O'?' ao':'');
+  document.getElementById('hturn').textContent=(turn==='X'?nameX:nameO)+"'s Turn";
+}
+function updateScores(){ document.getElementById('sx').textContent=scores.X; document.getElementById('so').textContent=scores.O; }
+function refreshNames(){
+  document.getElementById('nx').textContent=nameX; document.getElementById('no').textContent=nameO;
+  updateScores(); updateHUD();
+}
+
+// ── Toast / Flash ─────────────────────────────────────────
+let toastT;
+function showToast(msg,pl){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.style.color=pl==='X'?'#e8194a':'#0077cc'; t.style.borderColor=pl==='X'?'#e8194a':'#0077cc';
+  t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2000);
+}
+function doFlash(pl){
+  const f=document.getElementById('flash');
+  f.style.background=`radial-gradient(ellipse at center,${pl==='X'?'rgba(232,25,74,.15)':'rgba(0,119,204,.15)'} 0%,transparent 70%)`;
+  f.classList.remove('pop'); void f.offsetWidth; f.classList.add('pop');
+}
+
+// ── Input ────────────────────────────────────────────────
+function handlePlace(sx,sy){
+  if(gameMode==='online'&&myRole!==turn) return;
+  const {x,y}=s2c(sx,sy);
+  place(x,y,turn,false);
+}
+
+// Mouse
+cvs.addEventListener('mousedown',e=>{
+  mdown=true; didPan=false;
+  if(e.button===2||e.altKey){ e.preventDefault(); panning=true; panSX=e.clientX;panSY=e.clientY;panOX=panX;panOY=panY; cvs.style.cursor='grabbing'; }
+});
+cvs.addEventListener('mousemove',e=>{
+  if(!mdown) return;
+  if(panning){ const dx=e.clientX-panSX,dy=e.clientY-panSY; if(Math.abs(dx)+Math.abs(dy)>3)didPan=true; panX=panOX+dx;panY=panOY+dy; render(); }
+});
+cvs.addEventListener('mouseup',e=>{
+  mdown=false;
+  if(panning){ panning=false; cvs.style.cursor='crosshair'; return; }
+  if(!didPan&&e.button===0){ const r=cvs.getBoundingClientRect(); handlePlace(e.clientX-r.left,e.clientY-r.top); }
+  didPan=false;
+});
+cvs.addEventListener('mouseleave',()=>{ mdown=false;panning=false;cvs.style.cursor='crosshair'; });
+cvs.addEventListener('contextmenu',e=>{ e.preventDefault(); panning=true; panSX=e.clientX;panSY=e.clientY;panOX=panX;panOY=panY; cvs.style.cursor='grabbing'; mdown=true; });
+
+// Wheel
+cvs.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const r=cvs.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  const f=e.deltaY<0?1.13:1/1.13, nz=Math.min(ZMAX,Math.max(ZMIN,zoom*f));
+  panX=mx-(mx-panX)*(nz/zoom); panY=my-(my-panY)*(nz/zoom); zoom=nz; render();
+},{passive:false});
+
+// Touch
+cvs.addEventListener('touchstart',e=>{
+  e.preventDefault(); tMoved=false;
+  if(e.touches.length===1){
+    const t=e.touches[0]; tStart={x:t.clientX,y:t.clientY};
+    panSX=t.clientX;panSY=t.clientY;panOX=panX;panOY=panY;
+  } else if(e.touches.length===2){
+    pinchD=Math.hypot(e.touches[1].clientX-e.touches[0].clientX,e.touches[1].clientY-e.touches[0].clientY);
+  }
+},{passive:false});
+
+cvs.addEventListener('touchmove',e=>{
+  e.preventDefault(); tMoved=true;
+  if(e.touches.length===2){
+    const d=Math.hypot(e.touches[1].clientX-e.touches[0].clientX,e.touches[1].clientY-e.touches[0].clientY);
+    const mx=(e.touches[0].clientX+e.touches[1].clientX)/2, my=(e.touches[0].clientY+e.touches[1].clientY)/2;
+    if(pinchD){ const r=cvs.getBoundingClientRect(), lx=mx-r.left,ly=my-r.top, nz=Math.min(ZMAX,Math.max(ZMIN,zoom*d/pinchD)); panX=lx-(lx-panX)*(nz/zoom);panY=ly-(ly-panY)*(nz/zoom);zoom=nz; }
+    pinchD=d;
+  } else if(e.touches.length===1){
+    panX=panOX+(e.touches[0].clientX-panSX); panY=panOY+(e.touches[0].clientY-panSY);
+  }
+  render();
+},{passive:false});
+
+cvs.addEventListener('touchend',e=>{
+  e.preventDefault(); pinchD=null;
+  if(!tMoved&&e.changedTouches.length===1){
+    const t=e.changedTouches[0], r=cvs.getBoundingClientRect();
+    handlePlace(t.clientX-r.left, t.clientY-r.top);
+  }
+},{passive:false});
+
+// ── Setup Modal ───────────────────────────────────────────
+function setMode(m){
+  gameMode=m;
+  document.getElementById('tl').classList.toggle('on',m==='local');
+  document.getElementById('to').classList.toggle('on',m==='online');
+  document.getElementById('lsec').style.display=m==='local'?'flex':'none';
+  document.getElementById('sbtn').style.display=m==='local'?'inline-block':'none';
+  document.getElementById('osec').style.display=m==='online'?'flex':'none';
+}
+
+function startGame(fromNetwork){
+  if(!fromNetwork){
+    nameX=document.getElementById('ix').value.trim()||'Player X';
+    nameO=document.getElementById('io').value.trim()||'Player O';
+  }
+  board.clear(); wlines.length=0; scores={X:0,O:0}; turn='X'; wid=0;
+  panX=0; panY=0; zoom=1;
+  refreshNames();
+  document.getElementById('modal').style.display='none';
+  resize();
+}
+
+// ── Online phase helpers ──────────────────────────────────
+function setOnlinePhase(n){
+  document.getElementById('op1').style.display=n===1?'flex':'none';
+  document.getElementById('op2').style.display=n===2?'flex':'none';
+  document.getElementById('op3').style.display=n===3?'flex':'none';
+}
+function osta(m){ document.getElementById('osta').textContent=m; }
+
+function showCreateForm(){
+  setOnlinePhase(2);
+  setTimeout(()=>document.getElementById('croom').focus(),50);
+}
+
+function backToOnline(){
+  setOnlinePhase(1);
+  destroyPeer();
+  osta('');
+  // Re-enable join button in case it was disabled during a join attempt
+  const jbtn=document.getElementById('op1').querySelector('button[onclick="joinRoom()"]');
+  if(jbtn) jbtn.disabled=false;
+}
+
+function destroyPeer(){
+  if(conn){ try{conn.close();}catch(e){} conn=null; }
+  if(peer){ try{peer.destroy();}catch(e){} peer=null; }
+}
+
+// TURN servers are required for mobile/different-network connections
+const PEER_CFG = {
+  debug: 0,
+  config: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:stun3.l.google.com:19302' },
+      { urls: 'stun:stun4.l.google.com:19302' },
+      // Metered free TURN - most reliable for cross-network mobile
+      {
+        urls: [
+          'turn:a.relay.metered.ca:80',
+          'turn:a.relay.metered.ca:80?transport=tcp',
+          'turn:a.relay.metered.ca:443',
+          'turn:a.relay.metered.ca:443?transport=tcp',
+          'turns:a.relay.metered.ca:443?transport=tcp'
+        ],
+        username: 'e499d4b5a81b2b1a3e63b338',
+        credential: 'sCBWjdpx//D5RCHH'
+      },
+      // Backup: Cloudflare STUN
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      // Backup TURN via numb.viagenie
+      {
+        urls: 'turn:numb.viagenie.ca:3478',
+        username: 'webrtc@live.com',
+        credential: 'muazkh'
+      }
+    ],
+    iceCandidatePoolSize: 10
+  }
+};
+
+function genCode(){
+  return Math.random().toString(36).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6).padEnd(6,'A');
+}
+function peerId(code){ return 'xoinfinite2025-'+code.toLowerCase(); }
+
+function copyCode(){
+  if(!roomId) return;
+  navigator.clipboard.writeText(roomId).then(()=>{
+    document.getElementById('copyhint').textContent='Copied to clipboard!';
+    setTimeout(()=>{ document.getElementById('copyhint').textContent='Share this code with your opponent'; },1800);
+  }).catch(()=>{
+    // fallback: select text
+    const el=document.getElementById('rdsp');
+    const range=document.createRange(); range.selectNode(el);
+    window.getSelection().removeAllRanges(); window.getSelection().addRange(range);
+  });
+}
+
+// ── Create Room ───────────────────────────────────────────
+function doCreateRoom(){
+  const rname=document.getElementById('croom').value.trim()||'Game Room';
+  const pname=document.getElementById('cname').value.trim()||'Player X';
+  nameX=pname; myRole='X';
+
+  setOnlinePhase(3);
+  document.getElementById('lroomname').textContent=rname;
+  document.getElementById('rdsp').textContent='...';
+  document.getElementById('lnx').textContent=nameX;
+  document.getElementById('lno').textContent='Waiting...';
+  document.getElementById('lp-o').classList.remove('active');
+  osta('Creating room...');
+
+  tryCreatePeer(genCode(), 0, rname);
+}
+
+function tryCreatePeer(code, attempt, rname){
+  destroyPeer();
+  peer=new Peer(peerId(code), PEER_CFG);
+
+  peer.on('open', ()=>{
+    roomId=code;
+    document.getElementById('rdsp').textContent=code;
+    osta('✅ Room ready! Share code with your friend — waiting for them to join…');
+  });
+
+  peer.on('error', err=>{
+    if(err.type==='unavailable-id' && attempt<6){
+      tryCreatePeer(genCode(), attempt+1, rname);
+    } else {
+      osta('❌ Could not create room. Please try again.');
+    }
+  });
+
+  peer.on('connection', c=>{
+    conn=c;
+    // Wait for the data channel to fully open before sending anything
+    conn.on('open', ()=>{
+      osta('⏳ Opponent is connecting…');
+    });
+    conn.on('data', data=>{
+      if(data.type==='hello'){
+        nameO=data.name||'Player O';
+        document.getElementById('lno').textContent=nameO;
+        document.getElementById('lp-o').classList.add('active');
+        osta('✅ Opponent connected! Starting game…');
+        conn.send({type:'start', nameX, nameO, roomName:rname});
+        setTimeout(()=>startGame(true), 800);
+      }
+      if(data.type==='move') place(data.x, data.y, data.player, true);
+    });
+    conn.on('close',()=>{ osta('Opponent disconnected.'); });
+    conn.on('error',()=>{ osta('Connection error.'); });
+  });
+}
+
+// ── Join Room ─────────────────────────────────────────────
+function joinRoom(){
+  const raw=document.getElementById('ji').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const pname=document.getElementById('jname').value.trim()||'Player O';
+
+  if(raw.length<4){ osta('Please enter a valid room code (at least 4 characters).'); return; }
+
+  myRole='O'; nameO=pname; roomId=raw;
+
+  // Show a connecting status WITHOUT switching to the lobby yet
+  osta('🔍 Looking for room ' + raw + '...');
+  document.getElementById('op1').querySelector('button[onclick="joinRoom()"]').disabled=true;
+
+  destroyPeer();
+  peer=new Peer(undefined, PEER_CFG);
+
+  // Hard timeout: if we haven't connected in 18s, give up and go back
+  let gaveUp=false;
+  const hardTimeout=setTimeout(()=>{
+    if(!conn||!conn.open){
+      gaveUp=true;
+      osta('❌ Could not reach room "'+raw+'". Check the code and try again.');
+      document.getElementById('op1').querySelector('button[onclick="joinRoom()"]').disabled=false;
+      destroyPeer();
+    }
+  }, 18000);
+
+  // Soft warning at 8s
+  const softTimeout=setTimeout(()=>{
+    if(!conn||!conn.open){
+      osta('⏳ Still connecting… hang tight (checking different routes)');
+    }
+  }, 8000);
+
+  function cleanup(){ clearTimeout(hardTimeout); clearTimeout(softTimeout); }
+
+  peer.on('open', ()=>{
+    if(gaveUp) return;
+    osta('🔗 Contacting room ' + raw + '...');
+    const c=peer.connect(peerId(raw), {reliable:true, serialization:'json'});
+    conn=c;
+
+    // Now switch to lobby view
+    setOnlinePhase(3);
+    document.getElementById('lroomname').textContent='Joining Room...';
+    document.getElementById('rdsp').textContent=raw;
+    document.getElementById('lno').textContent=nameO;
+    document.getElementById('lnx').textContent='—';
+    document.getElementById('lp-o').classList.add('active');
+    osta('🔗 Connecting to room ' + raw + '… this can take up to 15 seconds on mobile');
+
+    c.on('open',()=>{
+      cleanup();
+      c.send({type:'hello', name:nameO});
+      osta('✅ Connected! Waiting for host to start…');
+    });
+
+    c.on('data', data=>{
+      if(data.type==='start'){
+        cleanup();
+        nameX=data.nameX||'Player X';
+        nameO=data.nameO||nameO;
+        document.getElementById('lroomname').textContent=data.roomName||'Game Room';
+        document.getElementById('lnx').textContent=nameX;
+        document.getElementById('lno').textContent=nameO;
+        osta('Game starting!');
+        setTimeout(()=>startGame(true), 400);
+      }
+      if(data.type==='move') place(data.x, data.y, data.player, true);
+    });
+
+    c.on('close',()=>{ cleanup(); osta('Host disconnected.'); });
+    c.on('error',(e)=>{ cleanup(); osta('Connection error: '+(e.message||e.type||e)); });
+  });
+
+  peer.on('error', err=>{
+    cleanup();
+    document.getElementById('op1').querySelector('button[onclick="joinRoom()"]').disabled=false;
+    if(err.type==='peer-unavailable'){
+      // Room definitely doesn't exist — stay on phase 1 with error
+      osta('❌ Room "'+raw+'" not found. Double-check the code.');
+      setOnlinePhase(1); // make sure we're still on entry screen
+      document.getElementById('ji').value=raw;
+    } else {
+      osta('❌ Error: '+(err.message||err.type));
+      setOnlinePhase(1);
+      document.getElementById('ji').value=raw;
+    }
+    destroyPeer();
+  });
+}
+
+// ── Init ──────────────────────────────────────────────────
+setMode('local');
+resize();
+</script>
+</body>
+</html>
